@@ -1,0 +1,40 @@
+
+name: Build LocalSkinChanger
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Minecraft 1.21.11 mod
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v7
+
+      - name: Install Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build Minecraft mod
+        run: gradle build --no-daemon
+
+      - name: Upload finished JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: LocalSkinChanger
+          path: build/libs/localskinchanger-1.0.0.jar
+          if-no-files-found: error
+          retention-days: 7
