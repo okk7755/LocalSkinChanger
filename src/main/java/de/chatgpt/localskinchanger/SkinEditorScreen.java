@@ -1,4 +1,5 @@
 
+
 package de.chatgpt.localskinchanger;
 
 import net.minecraft.client.MinecraftClient;
@@ -8,17 +9,15 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
-import java.awt.EventQueue;
-import java.awt.FileDialog;
-import java.awt.Frame;
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.Locale;
 
 public final class SkinEditorScreen extends Screen {
     private TextFieldWidget playerNameField;
-    private Path selectedPng;
-    private String status = "Wähle einen Spielernamen und eine 64x64-PNG.";
+    private TextFieldWidget pngPathField;
+
+    private String status = "Spielernamen und PNG-Pfad eingeben.";
 
     public SkinEditorScreen() {
         super(Text.literal("Local Skin Changer"));
@@ -27,20 +26,35 @@ public final class SkinEditorScreen extends Screen {
     @Override
     protected void init() {
         int centerX = this.width / 2;
-        int top = this.height / 2 - 78;
+        int top = this.height / 2 - 100;
 
         playerNameField = new TextFieldWidget(
-                this.textRenderer, centerX - 100, top, 200, 20,
+                this.textRenderer,
+                centerX - 100,
+                top,
+                200,
+                20,
                 Text.literal("Spielername")
         );
         playerNameField.setMaxLength(16);
-        playerNameField.setPlaceholder(Text.literal("Minecraft-Spielername"));
+        playerNameField.setPlaceholder(
+                Text.literal("Minecraft-Spielername")
+        );
         this.addDrawableChild(playerNameField);
 
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("PNG-Skin auswählen…"),
-                button -> choosePng()
-        ).dimensions(centerX - 100, top + 28, 200, 20).build());
+        pngPathField = new TextFieldWidget(
+                this.textRenderer,
+                centerX - 100,
+                top + 28,
+                200,
+                20,
+                Text.literal("PNG-Pfad")
+        );
+        pngPathField.setMaxLength(1024);
+        pngPathField.setPlaceholder(
+                Text.literal("Pfad zur Skin-PNG einfügen")
+        );
+        this.addDrawableChild(pngPathField);
 
         this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Skin anwenden"),
@@ -55,63 +69,43 @@ public final class SkinEditorScreen extends Screen {
         this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Schließen"),
                 button -> close()
-        ).dimensions(centerX - 100, top + 118, 200, 20).build());
+        ).dimensions(centerX - 100, top + 112, 200, 20).build());
 
         this.setInitialFocus(playerNameField);
     }
 
-    private void choosePng() {
-        status = "Windows-Dateiauswahl wird geöffnet.";
-
-        EventQueue.invokeLater(() -> {
-            FileDialog dialog = new FileDialog(
-                    (Frame) null,
-                    "Minecraft-Skin auswählen",
-                    FileDialog.LOAD
-            );
-
-            dialog.setFilenameFilter((directory, name) ->
-                    name.toLowerCase(Locale.ROOT).endsWith(".png")
-            );
-
-            dialog.setVisible(true);
-
-            String fileName = dialog.getFile();
-            String directory = dialog.getDirectory();
-            dialog.dispose();
-
-            MinecraftClient.getInstance().execute(() -> {
-                if (fileName == null || directory == null) {
-                    status = "Keine Datei ausgewählt.";
-                    return;
-                }
-
-                selectedPng = Path.of(directory, fileName);
-                status = "Ausgewählt: " + selectedPng.getFileName();
-            });
-        });
-    }
-
     private void applySkin() {
         String playerName = playerNameField.getText().trim();
+        String rawPath = pngPathField.getText().trim();
 
         if (playerName.isEmpty()) {
-            status = "Bitte zuerst einen Spielernamen eingeben.";
+            status = "Bitte einen Spielernamen eingeben.";
             return;
         }
 
-        if (selectedPng == null) {
-            status = "Bitte zuerst eine PNG-Datei auswählen.";
+        if (rawPath.isEmpty()) {
+            status = "Bitte den PNG-Dateipfad eingeben.";
             return;
+        }
+
+        // Entfernt Anführungszeichen von Windows "Als Pfad kopieren".
+        if (rawPath.startsWith("\"") && rawPath.endsWith("\"")
+                && rawPath.length() >= 2) {
+            rawPath = rawPath.substring(1, rawPath.length() - 1);
         }
 
         try {
-            String savedName = SkinStore.assign(playerName, selectedPng);
+            Path pngPath = Path.of(rawPath);
+
+            String savedName = SkinStore.assign(playerName, pngPath);
+
             status = "Skin für " + savedName + " gespeichert.";
+
             LocalSkinChangerClient.setStatusMessage(
-                    "Skin für " + savedName + " gesetzt."
+                    "Skin für " + savedName + " gespeichert."
             );
-        } catch (IOException exception) {
+
+        } catch (IOException | InvalidPathException exception) {
             status = "Fehler: " + exception.getMessage();
         }
     }
@@ -126,9 +120,11 @@ public final class SkinEditorScreen extends Screen {
 
         try {
             boolean removed = SkinStore.remove(name);
+
             status = removed
                     ? "Lokaler Skin für " + name + " entfernt."
                     : "Für " + name + " ist kein eigener Skin gespeichert.";
+
         } catch (IOException exception) {
             status = "Fehler: " + exception.getMessage();
         }
@@ -148,15 +144,15 @@ public final class SkinEditorScreen extends Screen {
                 this.textRenderer,
                 this.title,
                 this.width / 2,
-                this.height / 2 - 112,
+                this.height / 2 - 134,
                 0xFFFFFF
         );
 
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
-                Text.literal("Nur auf deinem Client sichtbar · Taste O öffnet dieses Menü"),
+                Text.literal("PNG-Pfad aus dem Windows-Explorer einfügen."),
                 this.width / 2,
-                this.height / 2 + 72,
+                this.height / 2 + 57,
                 0xAAAAAA
         );
 
@@ -164,7 +160,7 @@ public final class SkinEditorScreen extends Screen {
                 this.textRenderer,
                 Text.literal(status),
                 this.width / 2,
-                this.height / 2 + 90,
+                this.height / 2 + 75,
                 0xFFFFFF
         );
     }
@@ -174,4 +170,3 @@ public final class SkinEditorScreen extends Screen {
         MinecraftClient.getInstance().setScreen(null);
     }
 }
-
