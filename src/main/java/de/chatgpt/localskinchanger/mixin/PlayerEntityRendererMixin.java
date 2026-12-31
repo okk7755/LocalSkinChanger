@@ -19,7 +19,7 @@ public abstract class PlayerEntityRendererMixin {
     private void localskinchanger$replacePlayerSkin(PlayerLikeEntity player, PlayerEntityRenderState state,
                                                     float tickProgress, CallbackInfo callbackInfo) {
         if (!(player instanceof PlayerEntity playerEntity) || state.skinTextures == null) return;
-        String playerName = playerEntity.getGameProfile().getName();
+        String playerName = playerEntity.getGameProfile().name();
         Identifier localTexture = SkinStore.getTextureForPlayer(playerName, state.skinTextures);
         if (localTexture == null) return;
 
